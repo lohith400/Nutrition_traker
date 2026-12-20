@@ -569,3 +569,14 @@ def test_fitness_ingest_rejects_bad_input(test_client):
     assert test_client.post("/api/fitness/ingest", json=bad).status_code == 422
     bad = {"days": [{"date": "2026-01-01", "steps": -5}]}
     assert test_client.post("/api/fitness/ingest", json=bad).status_code == 422
+
+
+def test_fitness_today_skips_google_after_phone_sync(test_client):
+    from datetime import datetime, timedelta
+    from backend import google_fit
+    day = (datetime.now() + timedelta(days=40)).strftime("%Y-%m-%d")
+    prev = (datetime.now() + timedelta(days=39)).strftime("%Y-%m-%d")
+    assert google_fit._stored_phone_day(day) is None  # nothing from the phone around that day yet
+    test_client.post("/api/fitness/ingest", json={"days": [{"date": prev, "steps": 500}]})
+    empty = google_fit._stored_phone_day(day)
+    assert empty["status"] == "ok" and empty["steps"] == 0 and empty["source"] == "health_connect"

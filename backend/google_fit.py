@@ -566,7 +566,15 @@ def _stored_phone_day(log_date: str) -> dict | None:
     except Exception as exc:
         logger.warning("_stored_phone_day DB error: %s", exc)
         return None
-    if not row or row["source"] != HEALTH_CONNECT:
+    if not row:
+        # The phone has synced before but not yet today (e.g. just after midnight):
+        # show an empty day instead of falling back to the retired Google Fit API.
+        if _phone_synced_recently(log_date):
+            return {"status": "ok", "configured": True, "source": HEALTH_CONNECT, "date": log_date,
+                    "steps": 0, "calories_burned": 0.0, "running_minutes": 0.0, "distance_km": 0.0,
+                    "distance_source": "estimated", "active_minutes": 0.0, "extras": {}, "synced_at": None}
+        return None
+    if row["source"] != HEALTH_CONNECT:
         return None
     try:
         extras = json.loads(row["extras"] or "{}")
@@ -586,6 +594,24 @@ def _stored_phone_day(log_date: str) -> dict | None:
         "extras": extras,
         "synced_at": row["synced_at"],
     }
+
+
+def _phone_synced_recently(log_date: str, days: int = 7) -> bool:
+    """True if the phone sent any day in the `days` before log_date."""
+    start = (datetime.strptime(log_date, "%Y-%m-%d") - timedelta(days=days)).strftime("%Y-%m-%d")
+    try:
+        conn = _get_conn()
+        try:
+            row = conn.execute(
+                "SELECT 1 FROM daily_fitness WHERE source = ? AND log_date >= ? AND log_date < ? LIMIT 1",
+                (HEALTH_CONNECT, start, log_date),
+            ).fetchone()
+        finally:
+            conn.close()
+    except Exception as exc:
+        logger.warning("_phone_synced_recently DB error: %s", exc)
+        return False
+    return row is not None
 
 
 def ingest_days(days: list[dict]) -> dict:
