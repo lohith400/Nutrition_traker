@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ReactNode, useEffect, useRef, useState } from "react";
+import { LohitWorldPortalButton } from "../../features/lohit-world";
 import {
   Activity,
   AlarmClock,
@@ -50,6 +52,7 @@ type ShellProps = {
 };
 
 export default function Shell({ active, crumb, actions, className = "", children }: ShellProps) {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [photoData, setPhotoData] = useState<string | null>(null);
   const [patterns, setPatterns] = useState<Pattern[]>([]);
@@ -213,6 +216,13 @@ export default function Shell({ active, crumb, actions, className = "", children
         </nav>
 
         <div className="sidebar-footer">
+          <LohitWorldPortalButton
+            variant="sidebar"
+            onClick={() => {
+              setSidebarOpen(false);
+              router.push("/workout");
+            }}
+          />
           <Link
             className="nav-item"
             href="/story"
