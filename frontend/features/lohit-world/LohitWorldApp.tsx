@@ -1,23 +1,23 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Activity,
   ArrowLeft,
-  Compass,
+  CalendarDays,
   Dumbbell,
   Flame,
   Home,
-  Moon,
   Search,
-  SlidersHorizontal,
-  Sun,
-  User,
+  TrendingUp,
+  Users,
 } from 'lucide-react';
 import type {
   BodyRegionId,
   Exercise,
   LohitWorldSettings,
   ModalitySlug,
+  PlannedWorkout,
   SessionExerciseEntry,
+  SessionTemplate,
+  Student,
   SubMuscleId,
   WorkoutSession,
 } from './types';
@@ -43,6 +43,11 @@ import { ExerciseStudioView } from './views/ExerciseStudioView';
 import { GoalsView } from './views/GoalsView';
 import { SessionView } from './views/SessionView';
 import { TrainerStudioView } from './views/TrainerStudioView';
+import { TodayView } from './views/TodayView';
+import { PlanView } from './views/PlanView';
+import { ProgressView } from './views/ProgressView';
+import { StudentsView } from './views/StudentsView';
+import { loadPlan, loadStudents, savePlan, saveStudents } from './utils/planner';
 
 export interface LohitWorldAppProps {
   currentPath: string;
@@ -63,6 +68,9 @@ export function LohitWorldApp({ currentPath, onNavigate, onExitToNutrition }: Lo
   const [customExercises, setCustomExercises] = useState<Exercise[]>(() => loadCustomExercises());
   const [sessions, setSessions] = useState<WorkoutSession[]>(() => loadSessions());
   const [searchOpen, setSearchOpen] = useState(false);
+  const [plan, setPlan] = useState<PlannedWorkout[]>(() => loadPlan());
+  const [students, setStudents] = useState<Student[]>(() => loadStudents());
+  const [activePlannedId, setActivePlannedId] = useState<string | null>(null);
 
   // Active in-progress workout
   const [sessionTitle, setSessionTitle] = useState('Workout Session');
@@ -153,7 +161,28 @@ export function LohitWorldApp({ currentPath, onNavigate, onExitToNutrition }: Lo
     onNavigate('/workout/session');
   }, [exerciseMap, onNavigate]);
 
+  const handlePlanChange = useCallback((next: PlannedWorkout[]) => { setPlan(next); savePlan(next); }, []);
+  const handleStudentsChange = useCallback((next: Student[]) => { setStudents(next); saveStudents(next); }, []);
+
+  const handleStartPlanned = useCallback((item: PlannedWorkout) => {
+    setActivePlannedId(item.id);
+    handleStartTemplate(item.title, item.exerciseIds);
+  }, [handleStartTemplate]);
+
+  const handleQuickStart = useCallback((t: SessionTemplate) => {
+    setActivePlannedId(null);
+    handleStartTemplate(t.title, t.exerciseIds);
+  }, [handleStartTemplate]);
+
   const handleCompleteSession = useCallback((sess: WorkoutSession) => {
+    if (activePlannedId) {
+      setPlan((prev) => {
+        const next = prev.map((p) => (p.id === activePlannedId ? { ...p, doneSessionId: sess.id, doneAt: sess.completedAt } : p));
+        savePlan(next);
+        return next;
+      });
+      setActivePlannedId(null);
+    }
     setSessions((prev) => {
       const next = [...prev, sess];
       saveSessions(next);
@@ -162,8 +191,8 @@ export function LohitWorldApp({ currentPath, onNavigate, onExitToNutrition }: Lo
     });
     setSessionEntries([]);
     setSessionStartedAt(null);
-    onNavigate('/workout/studio?tab=history');
-  }, [settings.syncMode, onNavigate]);
+    onNavigate('/workout/progress');
+  }, [settings.syncMode, onNavigate, activePlannedId]);
 
   const handleDeleteSession = useCallback((id: string) => {
     setSessions((prev) => {
@@ -179,6 +208,41 @@ export function LohitWorldApp({ currentPath, onNavigate, onExitToNutrition }: Lo
 
   const renderView = () => {
     if (path === '/workout') {
+      return (
+        <TodayView
+          plan={plan}
+          sessions={sessions}
+          students={students}
+          exerciseMap={exerciseMap}
+          settings={settings}
+          onStartPlanned={handleStartPlanned}
+          onQuickStart={handleQuickStart}
+          onNavigate={onNavigate}
+        />
+      );
+    }
+    if (path === '/workout/plan') {
+      return (
+        <PlanView
+          key={currentPath}
+          plan={plan}
+          students={students}
+          exerciseMap={exerciseMap}
+          focusDay={params.get('day')}
+          addDay={params.get('add')}
+          forStudent={params.get('student')}
+          onChange={handlePlanChange}
+          onStartPlanned={handleStartPlanned}
+        />
+      );
+    }
+    if (path === '/workout/progress') {
+      return <ProgressView sessions={sessions} plan={plan} exerciseMap={exerciseMap} onDeleteSession={handleDeleteSession} />;
+    }
+    if (path === '/workout/students') {
+      return <StudentsView students={students} plan={plan} onChange={handleStudentsChange} onNavigate={onNavigate} />;
+    }
+    if (path === '/workout/learn') {
       return (
         <HubView
           exercises={exercises}
@@ -250,19 +314,21 @@ export function LohitWorldApp({ currentPath, onNavigate, onExitToNutrition }: Lo
       );
     }
     return (
-      <HubView
-        exercises={exercises}
+      <TodayView
+        plan={plan}
         sessions={sessions}
+        students={students}
+        exerciseMap={exerciseMap}
         settings={settings}
-        activeCount={sessionEntries.length}
+        onStartPlanned={handleStartPlanned}
+        onQuickStart={handleQuickStart}
         onNavigate={onNavigate}
-        onStartTemplate={handleStartTemplate}
       />
     );
   };
 
   return (
-    <div className="lw-root" data-lw-theme={settings.theme}>
+    <div className="lw-root lw2" data-lw-theme="fresh">
       <div className="lw-backdrop" />
 
       <header className="lw-header">
@@ -273,21 +339,12 @@ export function LohitWorldApp({ currentPath, onNavigate, onExitToNutrition }: Lo
           </button>
 
           <nav className="lw-nav" aria-label="Lohit World navigation">
-            <button type="button" className={`lw-nav-btn ${path === '/workout' ? 'is-active' : ''}`} onClick={() => onNavigate('/workout')}>
-              Hub
-            </button>
-            <button type="button" className={`lw-nav-btn ${path.startsWith('/workout/modality') ? 'is-active' : ''}`} onClick={() => onNavigate('/workout/modality/gym')}>
-              Modalities
-            </button>
-            <button type="button" className={`lw-nav-btn ${path.startsWith('/workout/anatomy') ? 'is-active' : ''}`} onClick={() => onNavigate('/workout/anatomy/legs')}>
-              Body Atlas
-            </button>
-            <button type="button" className={`lw-nav-btn ${path === '/workout/exercises' || isStudio ? 'is-active' : ''}`} onClick={() => onNavigate('/workout/exercises')}>
-              Library
-            </button>
-            <button type="button" className={`lw-nav-btn ${path === '/workout/studio' ? 'is-active' : ''}`} onClick={() => onNavigate('/workout/studio')}>
-              Studio
-            </button>
+            <button type="button" className={`lw-nav-btn ${path === '/workout' ? 'is-active' : ''}`} aria-current={path === '/workout' ? 'page' : undefined} onClick={() => onNavigate('/workout')}>Today</button>
+            <button type="button" className={`lw-nav-btn ${path === '/workout/plan' ? 'is-active' : ''}`} aria-current={path === '/workout/plan' ? 'page' : undefined} onClick={() => onNavigate('/workout/plan')}>Plan</button>
+            <button type="button" className={`lw-nav-btn ${path === '/workout/exercises' || isStudio ? 'is-active' : ''}`} aria-current={path === '/workout/exercises' || isStudio ? 'page' : undefined} onClick={() => onNavigate('/workout/exercises')}>Library</button>
+            <button type="button" className={`lw-nav-btn ${path === '/workout/learn' || path.startsWith('/workout/modality') || path.startsWith('/workout/anatomy') || path === '/workout/goals' ? 'is-active' : ''}`} aria-current={path === '/workout/learn' || path.startsWith('/workout/modality') || path.startsWith('/workout/anatomy') || path === '/workout/goals' ? 'page' : undefined} onClick={() => onNavigate('/workout/learn')}>Learn</button>
+            <button type="button" className={`lw-nav-btn ${path === '/workout/progress' ? 'is-active' : ''}`} aria-current={path === '/workout/progress' ? 'page' : undefined} onClick={() => onNavigate('/workout/progress')}>Progress</button>
+            <button type="button" className={`lw-nav-btn ${path === '/workout/students' ? 'is-active' : ''}`} aria-current={path === '/workout/students' ? 'page' : undefined} onClick={() => onNavigate('/workout/students')}>Students</button>
           </nav>
         </div>
 
@@ -302,15 +359,6 @@ export function LohitWorldApp({ currentPath, onNavigate, onExitToNutrition }: Lo
             <span className="lw-hide-sm">Search</span>
             <span className="lw-kbd lw-hide-sm">Ctrl K</span>
           </button>
-          <button
-            type="button"
-            className="lw-icon-btn"
-            onClick={() => handleUpdateSettings({ ...settings, theme: settings.theme === 'fresh' ? 'crimson' : 'fresh' })}
-            title={settings.theme === 'fresh' ? 'Switch to dark theme' : 'Switch to light theme'}
-            aria-label="Toggle theme"
-          >
-            {settings.theme === 'fresh' ? <Moon size={14} /> : <Sun size={14} />}
-          </button>
           <button type="button" className="lw-exit-btn" onClick={onExitToNutrition}>
             <ArrowLeft size={13} /> Nutrition
           </button>
@@ -322,20 +370,19 @@ export function LohitWorldApp({ currentPath, onNavigate, onExitToNutrition }: Lo
       {/* Mobile Bottom Navigation */}
       <nav className="lw-mobile-bar" aria-label="Mobile navigation">
         <button type="button" className={`lw-mobile-tab ${path === '/workout' ? 'is-active' : ''}`} onClick={() => onNavigate('/workout')}>
-          <Home size={18} /> Hub
+          <Home size={18} /> Today
         </button>
-        <button type="button" className={`lw-mobile-tab ${path.startsWith('/workout/modality') ? 'is-active' : ''}`} onClick={() => onNavigate('/workout/modality/gym')}>
-          <Compass size={18} /> Modes
+        <button type="button" className={`lw-mobile-tab ${path === '/workout/plan' ? 'is-active' : ''}`} onClick={() => onNavigate('/workout/plan')}>
+          <CalendarDays size={18} /> Plan
         </button>
-        <button type="button" className={`lw-mobile-tab ${path.startsWith('/workout/anatomy') ? 'is-active' : ''}`} onClick={() => onNavigate('/workout/anatomy/legs')}>
-          <User size={18} /> Atlas
+        <button type="button" className={`lw-mobile-tab ${path === '/workout/exercises' || isStudio || path === '/workout/learn' ? 'is-active' : ''}`} onClick={() => onNavigate('/workout/exercises')}>
+          <Dumbbell size={18} /> Library
         </button>
-        <button type="button" className={`lw-mobile-tab ${path === '/workout/exercises' || isStudio ? 'is-active' : ''}`} onClick={() => onNavigate('/workout/exercises')}>
-          <Dumbbell size={18} /> Moves
+        <button type="button" className={`lw-mobile-tab ${path === '/workout/progress' ? 'is-active' : ''}`} onClick={() => onNavigate('/workout/progress')}>
+          <TrendingUp size={18} /> Progress
         </button>
-        <button type="button" className={`lw-mobile-tab ${path === '/workout/session' || path === '/workout/studio' ? 'is-active' : ''}`} onClick={() => onNavigate(sessionEntries.length > 0 ? '/workout/session' : '/workout/studio')}>
-          {sessionEntries.length > 0 ? <Activity size={18} /> : <SlidersHorizontal size={18} />}
-          {sessionEntries.length > 0 ? 'Live' : 'Studio'}
+        <button type="button" className={`lw-mobile-tab ${path === '/workout/students' ? 'is-active' : ''}`} onClick={() => onNavigate('/workout/students')}>
+          <Users size={18} /> Students
         </button>
       </nav>
 

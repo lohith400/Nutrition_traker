@@ -993,6 +993,18 @@ export function Stage3D({
       rim.intensity = isNoir ? 4.2 : 6.0;
       backFill.color.setHex(isNoir ? 0xd4d4d8 : 0xef4444);
       (ring.material as THREE.MeshBasicMaterial).color.setHex(isNoir ? 0xffffff : 0xdc2626);
+      const isFresh = themeOf() === 'fresh';
+      (floor.material as THREE.MeshStandardMaterial).color.setHex(isFresh ? 0xe4dfd2 : 0x09090d);
+      grid.visible = !isFresh;
+      if (isFresh) {
+        rim.color.setHex(0xd48c28);
+        rim.intensity = 3.2;
+        backFill.color.setHex(0xc85a32);
+        backFill.intensity = 1.2;
+        (ring.material as THREE.MeshBasicMaterial).color.setHex(0x1f6b45);
+      } else {
+        backFill.intensity = 2.2;
+      }
 
       // Update muscle highlight glow + X-ray shell opacity
       for (const m of rig.shellMats) {

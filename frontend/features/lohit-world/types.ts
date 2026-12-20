@@ -229,3 +229,39 @@ export interface NutritionSyncSummary {
   acwrCardio: number | null;
   lastSessionTitle: string | null;
 }
+
+/* ---------- Planner (weekly schedule) and coaching ---------- */
+
+export interface PlannedWorkout {
+  id: string;
+  date: string; // YYYY-MM-DD
+  modality: ModalitySlug;
+  title: string;
+  startTime?: string; // HH:MM
+  durationMin: number;
+  exerciseIds: string[];
+  notes?: string;
+  studentId?: string | null; // null/undefined = my own session
+  doneSessionId?: string | null;
+  doneAt?: string | null;
+}
+
+export interface Student {
+  id: string;
+  name: string;
+  goal: string;
+  level: DifficultyLevel;
+  focus: ModalitySlug[];
+  notes: string;
+  createdAt: string;
+}
+
+export interface SessionTemplate {
+  id: string;
+  modality: ModalitySlug;
+  title: string;
+  durationMin: number;
+  level: DifficultyLevel;
+  summary: string;
+  exerciseIds: string[];
+}
