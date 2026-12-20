@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ReactNode, useEffect, useRef, useState } from "react";
+import { LohitWorldPortalButton } from "../../features/lohit-world";
 import {
   Activity,
   AlarmClock,
@@ -9,7 +11,6 @@ import {
   ChefHat,
   ChevronRight,
   Compass,
-  Dumbbell,
   HeartPulse,
   Home,
   Leaf,
@@ -26,26 +27,15 @@ export const API = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").
 
 export type NavKey = "overview" | "log" | "custom" | "plans" | "grocery" | "reminders" | "progress" | "chat" | "profile" | "health";
 
-type NavItem = { key: NavKey | "workout"; label: string; href: string; Icon: typeof Home };
-const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
-  { title: "Today", items: [
-    { key: "overview", label: "Today", href: "/", Icon: Home },
-    { key: "chat", label: "Coach", href: "/chat", Icon: MessageCircle },
-  ] },
-  { title: "Eat", items: [
-    { key: "log", label: "Food log", href: "/log", Icon: Utensils },
-    { key: "plans", label: "Meal plans", href: "/meal-plans", Icon: Leaf },
-    { key: "grocery", label: "Grocery list", href: "/grocery", Icon: ShoppingCart },
-    { key: "custom", label: "My foods", href: "/custom-foods", Icon: ChefHat },
-  ] },
-  { title: "Move", items: [
-    { key: "workout", label: "Workout studio", href: "/workout", Icon: Dumbbell },
-  ] },
-  { title: "Track", items: [
-    { key: "progress", label: "Progress", href: "/progress", Icon: Activity },
-    { key: "health", label: "Health", href: "/health", Icon: HeartPulse },
-    { key: "reminders", label: "Reminders", href: "/reminders", Icon: AlarmClock },
-  ] },
+const NAV: { key: NavKey; label: string; href: string; Icon: typeof Home; num: string }[] = [
+  { key: "overview", label: "Overview", href: "/", Icon: Home, num: "01" },
+  { key: "log", label: "Food log", href: "/log", Icon: Utensils, num: "02" },
+  { key: "custom", label: "Custom foods", href: "/custom-foods", Icon: ChefHat, num: "03" },
+  { key: "plans", label: "Meal plans", href: "/meal-plans", Icon: Leaf, num: "04" },
+  { key: "grocery", label: "Grocery", href: "/grocery", Icon: ShoppingCart, num: "05" },
+  { key: "reminders", label: "Reminders", href: "/reminders", Icon: AlarmClock, num: "06" },
+  { key: "progress", label: "Progress", href: "/progress", Icon: Activity, num: "07" },
+  { key: "health", label: "Health", href: "/health", Icon: HeartPulse, num: "08" },
 ];
 
 type Pattern = { pattern_type: string; description: string; detected_on: string };
@@ -62,6 +52,7 @@ type ShellProps = {
 };
 
 export default function Shell({ active, crumb, actions, className = "", children }: ShellProps) {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [photoData, setPhotoData] = useState<string | null>(null);
   const [patterns, setPatterns] = useState<Pattern[]>([]);
@@ -203,30 +194,53 @@ export default function Shell({ active, crumb, actions, className = "", children
           <div><b>{display}&apos;s space</b><small>Personal plan</small></div>
         </Link>
 
-        <nav className="nav nav-grouped">
-          {NAV_GROUPS.map(group => (
-            <div className="nav-group" key={group.title}>
-              <div className="nav-group-title">{group.title}</div>
-              {group.items.map(({ key, label, href, Icon }) => (
-                <Link
-                  className={key === active ? "nav-item active" : "nav-item"}
-                  href={href}
-                  key={key}
-                  aria-current={key === active ? "page" : undefined}
-                  onClick={() => setSidebarOpen(false)}
-                >
-                  <Icon size={18} />
-                  <span>{label}</span>
-                </Link>
-              ))}
-            </div>
+        <div className="contents-header almanac-mono">
+          <span>CONTENTS</span>
+          <span>VOL. 2026</span>
+        </div>
+
+        <nav className="nav">
+          {NAV.map(({ key, label, href, Icon, num }) => (
+            <Link
+              className={key === active ? "nav-item active" : "nav-item"}
+              href={href}
+              key={key}
+              aria-current={key === active ? "page" : undefined}
+              onClick={() => setSidebarOpen(false)}
+            >
+              <span className="chapter-num">{num}</span>
+              <Icon size={17} />
+              <span>{label}</span>
+            </Link>
           ))}
         </nav>
 
         <div className="sidebar-footer">
-          <Link className="nav-item nav-quiet" href="/story" onClick={() => setSidebarOpen(false)}>
-            <Compass size={18} />
-            <span>How it works</span>
+          <LohitWorldPortalButton
+            variant="sidebar"
+            onClick={() => {
+              setSidebarOpen(false);
+              router.push("/workout");
+            }}
+          />
+          <Link
+            className="nav-item"
+            href="/story"
+            onClick={() => setSidebarOpen(false)}
+            style={{ color: "#c85a32", fontWeight: 600 }}
+          >
+            <span className="chapter-num" style={{ color: "#c85a32" }}>✦</span>
+            <Compass size={17} />
+            <span>Story Almanac</span>
+          </Link>
+          <Link
+            className={active === "chat" ? "nav-item active" : "nav-item"}
+            href="/chat"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <span className="chapter-num">09</span>
+            <MessageCircle size={17} />
+            <span>Coach chat</span>
           </Link>
           <Link
             className={active === "profile" ? "profile-mini active" : "profile-mini"}
@@ -255,7 +269,7 @@ export default function Shell({ active, crumb, actions, className = "", children
             >
               <Menu size={20} />
             </button>
-            <div className="crumbs"><b>{crumb}</b></div>
+            <div className="crumbs">My nutrition <ChevronRight size={15} /> <b>{crumb}</b></div>
           </div>
 
           <div className="top-actions">
@@ -313,32 +327,33 @@ export default function Shell({ active, crumb, actions, className = "", children
         </div>
       )}
 
-      {/* Mobile bottom tabs: 4 destinations + a centre Quick add button */}
+      {/* Compact Mobile Bottom Tab Navigation */}
       <nav className="mobile-bottom-tabs" aria-label="Mobile Navigation">
-        <Link className={`mobile-bottom-tab ${active === "overview" ? "active" : ""}`} href="/" aria-label="Today">
-          <Home size={21} />
-          <span>Today</span>
+        <Link className={`mobile-bottom-tab ${active === "overview" ? "active" : ""}`} href="/" aria-label="Overview">
+          <Home size={19} />
+          <span>Home</span>
         </Link>
-        <Link className={`mobile-bottom-tab ${active === "log" ? "active" : ""}`} href="/log" aria-label="Food log">
-          <Utensils size={21} />
+        <Link className={`mobile-bottom-tab ${active === "log" ? "active" : ""}`} href="/log" aria-label="Food Log">
+          <Utensils size={19} />
           <span>Log</span>
+        </Link>
+        <Link className={`mobile-bottom-tab ${active === "chat" ? "active" : ""}`} href="/chat" aria-label="Coach Chat">
+          <MessageCircle size={19} />
+          <span>Coach</span>
+        </Link>
+        <Link className={`mobile-bottom-tab ${active === "health" ? "active" : ""}`} href="/health" aria-label="Health">
+          <HeartPulse size={19} />
+          <span>Health</span>
         </Link>
         <button
           type="button"
-          className="mobile-fab"
-          onClick={() => window.dispatchEvent(new Event("nutrisync-quickadd"))}
-          aria-label="Quick add a food"
+          className="mobile-bottom-tab"
+          onClick={() => setSidebarOpen(true)}
+          aria-label="Open full drawer menu"
         >
-          <Plus size={26} />
+          <Menu size={19} />
+          <span>Index</span>
         </button>
-        <Link className={`mobile-bottom-tab ${active === "chat" ? "active" : ""}`} href="/chat" aria-label="Coach">
-          <MessageCircle size={21} />
-          <span>Coach</span>
-        </Link>
-        <Link className="mobile-bottom-tab" href="/workout" aria-label="Workout studio">
-          <Dumbbell size={21} />
-          <span>Train</span>
-        </Link>
       </nav>
     </main>
   );

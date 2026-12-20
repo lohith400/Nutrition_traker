@@ -25,7 +25,6 @@ import { celebrate } from "./components/GoalBurst";
 import { DATA_CHANGED } from "./components/QuickAdd";
 import { FoodOption, FoodOptionList } from "./components/FoodOptions";
 import { TodayPlate } from "./components/TodayPlate";
-import { TodayHero } from "./components/TodayHero";
 import { HydrationJar } from "./components/HydrationJar";
 import { mapBackendMicrosToShelf } from "./lib/micros";
 import { FoodGlyph } from "./components/art/FoodGlyph";
@@ -363,7 +362,7 @@ export default function Page() {
   }, [budget, protein, water]);
 
   return (
-    <Shell active="overview" crumb="Today">
+    <Shell active="overview" crumb="Overview">
       <div className="page-wrap">
         {/* Notice Banner */}
         {notice && (
@@ -399,27 +398,6 @@ export default function Page() {
           </div>
         )}
 
-        <TodayHero
-          ready={!!budget}
-          hasProfile={!!profile && profile.status !== "not_onboarded"}
-          greeting={greeting}
-          name={name}
-          calories={calories}
-          calorieTarget={budget?.target_calories || 0}
-          burned={fitness?.calories_burned || 0}
-          protein={protein}
-          proteinTarget={budget?.target_protein_g || 0}
-          carbs={carbs}
-          carbsTarget={budget?.target_carbs_g || 0}
-          fat={fat}
-          fatTarget={budget?.target_fat_g || 0}
-          water={water}
-          waterTarget={budget?.target_water_l || 3.5}
-          mealCount={meals.length}
-          onSetupProfile={() => setShowOnboarding(true)}
-          onAddWater={() => quickLogWater(0.25, "250 ml")}
-        />
-
         {/* HERO MOMENT: Today's Plate Ceramic Experience */}
         <TodayPlate
           consumed={calories}
@@ -444,6 +422,54 @@ export default function Page() {
           }}
         />
 
+        {/* Macro & Hydration Section */}
+        <div className="section-header">
+          <div>
+            <span className="almanac-eyebrow">DAILY TARGET BALANCE</span>
+            <h2 className="almanac-serif">Macronutrient Ledger</h2>
+            <p>Calculated daily intake recorded across your meals.</p>
+          </div>
+        </div>
+
+        <div className="stats-grid">
+          <Stat
+            label="Calories"
+            value={calories}
+            goal={budget?.target_calories || 0}
+            unit=" kcal"
+            color="coral"
+            Icon={Flame}
+            ready={!!budget}
+          />
+          <Stat
+            label="Protein"
+            value={protein}
+            goal={budget?.target_protein_g || 0}
+            unit="g"
+            color="blue"
+            Icon={Target}
+            ready={!!budget}
+          />
+          <Stat
+            label="Carbohydrates"
+            value={carbs}
+            goal={budget?.target_carbs_g || 0}
+            unit="g"
+            color="yellow"
+            Icon={Zap}
+            ready={!!budget}
+          />
+          <Stat
+            label="Fats"
+            value={fat}
+            goal={budget?.target_fat_g || 0}
+            unit="g"
+            color="coral"
+            Icon={Target}
+            ready={!!budget}
+          />
+        </div>
+
         {/* Hydration Carboy Signature Card */}
         <div style={{ marginTop: "24px" }}>
           <HydrationJar
@@ -457,8 +483,9 @@ export default function Page() {
         {/* Activity & Physical Movement from Google Fit */}
         <div className="section-header" style={{ marginTop: "36px" }}>
           <div>
-            <h2 className="almanac-serif">Activity</h2>
-            <p>Steps and calories burned, from Google Fit.</p>
+            <span className="almanac-eyebrow">MOVEMENT &amp; ENERGY</span>
+            <h2 className="almanac-serif">Physical Activity</h2>
+            <p>Live health telemetry synced from Google Fit.</p>
           </div>
           <div>
             {fitness?.status === "ok" ? (
@@ -522,6 +549,7 @@ export default function Page() {
           <section className="panel">
             <div className="panel-head">
               <div>
+                <span className="almanac-eyebrow">CHRONOLOGICAL DISPATCH</span>
                 <h3 className="almanac-serif">Recent Meals</h3>
                 <p>Your food log for today</p>
               </div>

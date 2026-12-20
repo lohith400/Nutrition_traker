@@ -7,7 +7,6 @@ import "./tokens.css";
 import "./globals.css";
 import "./enhancements.css";
 import "./polish.css";
-import "./nav.css";
 import AccessGate from "./components/AccessGate";
 import ChromeGate from "./components/ChromeGate";
 import GoalBurst from "./components/GoalBurst";
@@ -24,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1f6b45",
+  themeColor: "#284236",
   width: "device-width",
   initialScale: 1,
 };
