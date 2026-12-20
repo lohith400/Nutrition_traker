@@ -210,6 +210,26 @@ def get_fitness_history(days: int = 7):
     return {"days": google_fit.get_fitness_history(days)}
 
 
+class PhoneFitnessDay(BaseModel):
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    steps: int = Field(ge=0, le=200_000)
+    calories_burned: float = Field(default=0.0, ge=0, le=20_000)
+    running_minutes: float = Field(default=0.0, ge=0, le=1_440)
+    distance_km: float | None = Field(default=None, ge=0, le=500)
+    active_minutes: float | None = Field(default=None, ge=0, le=1_440)
+    extras: dict = Field(default_factory=dict)
+
+
+class PhoneFitnessIngest(BaseModel):
+    days: list[PhoneFitnessDay] = Field(min_length=1, max_length=31)
+
+
+@app.post("/api/fitness/ingest")
+def ingest_phone_fitness(payload: PhoneFitnessIngest):
+    """Receive daily totals from the Android Health Connect helper app (android/healthsync)."""
+    return google_fit.ingest_days([d.model_dump() for d in payload.days])
+
+
 @app.post("/api/fitness/backfill")
 async def backfill_fitness(days: int = 14):
     """Pull the last N days from Google Fit into daily_fitness (safe to repeat)."""
