@@ -535,3 +535,48 @@ def test_micronutrients_today_and_date(test_client):
     res_date = test_client.get(f"/api/micronutrients?date={data['date']}")
     assert res_date.status_code == 200
     assert res_date.json()["date"] == data["date"]
+
+def test_fitness_ingest_from_phone(test_client):
+    from datetime import datetime
+    today = datetime.now().strftime("%Y-%m-%d")
+    payload = {"days": [{
+        "date": today, "steps": 8421, "calories_burned": 2150.5, "running_minutes": 12,
+        "distance_km": 6.1, "active_minutes": 54,
+        "extras": {"sleep_minutes": 412, "hr_avg": 74, "weight_kg": 70.2, "junk": "dropped"},
+    }]}
+    res = test_client.post("/api/fitness/ingest", json=payload)
+    assert res.status_code == 200, res.text
+    assert res.json()["saved"] == [today]
+
+    t = test_client.get("/api/fitness/today").json()
+    assert t["status"] == "ok" and t["source"] == "health_connect"
+    assert t["steps"] == 8421 and t["distance_km"] == 6.1 and t["distance_source"] == "google_fit"
+    assert t["extras"]["sleep_minutes"] == 412 and "junk" not in t["extras"]
+
+    hist = test_client.get("/api/fitness/history?days=7").json()["days"]
+    assert any(d.get("log_date") == today or d.get("date") == today for d in hist)
+
+    # resend overwrites (phone re-syncs during the day); no distance -> estimated from steps
+    payload["days"][0].update(steps=9000, distance_km=None)
+    test_client.post("/api/fitness/ingest", json=payload)
+    t = test_client.get("/api/fitness/today").json()
+    assert t["steps"] == 9000 and t["distance_km"] == 6.75 and t["distance_source"] == "estimated"
+
+
+def test_fitness_ingest_rejects_bad_input(test_client):
+    assert test_client.post("/api/fitness/ingest", json={"days": []}).status_code == 422
+    bad = {"days": [{"date": "20-1-1", "steps": 5}]}
+    assert test_client.post("/api/fitness/ingest", json=bad).status_code == 422
+    bad = {"days": [{"date": "2026-01-01", "steps": -5}]}
+    assert test_client.post("/api/fitness/ingest", json=bad).status_code == 422
+
+
+def test_fitness_today_skips_google_after_phone_sync(test_client):
+    from datetime import datetime, timedelta
+    from backend import google_fit
+    day = (datetime.now() + timedelta(days=40)).strftime("%Y-%m-%d")
+    prev = (datetime.now() + timedelta(days=39)).strftime("%Y-%m-%d")
+    assert google_fit._stored_phone_day(day) is None  # nothing from the phone around that day yet
+    test_client.post("/api/fitness/ingest", json={"days": [{"date": prev, "steps": 500}]})
+    empty = google_fit._stored_phone_day(day)
+    assert empty["status"] == "ok" and empty["steps"] == 0 and empty["source"] == "health_connect"

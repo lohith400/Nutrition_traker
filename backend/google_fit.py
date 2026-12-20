@@ -314,7 +314,8 @@ def _get_conn():
 
 
 
-def _upsert_day(conn, log_date, steps, calories, running_min, distance_km, active_min, extras, synced_at):
+def _upsert_day(conn, log_date, steps, calories, running_min, distance_km, active_min, extras, synced_at,
+                source: str = "google_fit"):
     """Insert/update one daily_fitness row. Falls back to the original column set if the
     `extras` column does not exist yet, so a not-yet-migrated DB keeps working."""
     base = (log_date, steps, calories, running_min, distance_km, active_min)
@@ -323,7 +324,7 @@ def _upsert_day(conn, log_date, steps, calories, running_min, distance_km, activ
             """INSERT INTO daily_fitness (
                    log_date, steps, calories_burned, running_minutes,
                    distance_km, active_minutes, source, synced_at, extras
-               ) VALUES (?, ?, ?, ?, ?, ?, 'google_fit', ?, ?)
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT (log_date) DO UPDATE SET
                    steps = excluded.steps,
                    calories_burned = excluded.calories_burned,
@@ -333,14 +334,14 @@ def _upsert_day(conn, log_date, steps, calories, running_min, distance_km, activ
                    source = excluded.source,
                    synced_at = excluded.synced_at,
                    extras = excluded.extras""",
-            base + (synced_at, json.dumps(extras or {})),
+            base + (source, synced_at, json.dumps(extras or {})),
         )
     except Exception:
         conn.execute(
             """INSERT INTO daily_fitness (
                    log_date, steps, calories_burned, running_minutes,
                    distance_km, active_minutes, source, synced_at
-               ) VALUES (?, ?, ?, ?, ?, ?, 'google_fit', ?)
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT (log_date) DO UPDATE SET
                    steps = excluded.steps,
                    calories_burned = excluded.calories_burned,
@@ -349,7 +350,7 @@ def _upsert_day(conn, log_date, steps, calories, running_min, distance_km, activ
                    active_minutes = excluded.active_minutes,
                    source = excluded.source,
                    synced_at = excluded.synced_at""",
-            base + (synced_at,),
+            base + (source, synced_at),
         )
 
 
@@ -358,6 +359,9 @@ async def sync_today_fitness(target_date: datetime | None = None) -> dict:
     Fetches the latest summary for today and upserts into daily_fitness.
     Ensures stored row and live Google Fit numbers stay synchronized.
     """
+    phone = _stored_phone_day((target_date or datetime.now()).strftime("%Y-%m-%d"))
+    if phone:
+        return phone
     summary = await fetch_fitness_summary(target_date)
     dt_str = summary.get("date") or datetime.now().strftime("%Y-%m-%d")
     steps = int(summary.get("steps") or 0)
@@ -537,3 +541,102 @@ def get_today_stored_fitness(target_date: str | None = None) -> dict | None:
     finally:
         conn.close()
 
+
+
+# ---------------------------------------------------------------------------
+# Health Connect (Android phone) ingest.
+# The Google Fit REST API is being retired, so a small Android helper app reads
+# Health Connect on the phone and POSTs each day here. Rows are stored with
+# source='health_connect'; for those days the Google Fit API is not called and
+# the stored row is served as the live summary.
+# ---------------------------------------------------------------------------
+HEALTH_CONNECT = "health_connect"
+EXTRA_KEYS = ("move_minutes", "heart_points", "hr_avg", "hr_max", "hr_min",
+              "weight_kg", "sleep_minutes", "activities")
+
+
+def _stored_phone_day(log_date: str) -> dict | None:
+    """The stored row for log_date as a live summary, if the phone sent it."""
+    try:
+        conn = _get_conn()
+        try:
+            row = conn.execute("SELECT * FROM daily_fitness WHERE log_date = ?", (log_date,)).fetchone()
+        finally:
+            conn.close()
+    except Exception as exc:
+        logger.warning("_stored_phone_day DB error: %s", exc)
+        return None
+    if not row:
+        # The phone has synced before but not yet today (e.g. just after midnight):
+        # show an empty day instead of falling back to the retired Google Fit API.
+        if _phone_synced_recently(log_date):
+            return {"status": "ok", "configured": True, "source": HEALTH_CONNECT, "date": log_date,
+                    "steps": 0, "calories_burned": 0.0, "running_minutes": 0.0, "distance_km": 0.0,
+                    "distance_source": "estimated", "active_minutes": 0.0, "extras": {}, "synced_at": None}
+        return None
+    if row["source"] != HEALTH_CONNECT:
+        return None
+    try:
+        extras = json.loads(row["extras"] or "{}")
+    except Exception:
+        extras = {}
+    return {
+        "status": "ok",
+        "configured": True,
+        "source": HEALTH_CONNECT,
+        "date": log_date,
+        "steps": row["steps"] or 0,
+        "calories_burned": row["calories_burned"] or 0.0,
+        "running_minutes": row["running_minutes"] or 0.0,
+        "distance_km": row["distance_km"] if row["distance_km"] is not None else 0.0,
+        "distance_source": "google_fit" if extras.get("distance_measured") else "estimated",
+        "active_minutes": row["active_minutes"] or 0.0,
+        "extras": extras,
+        "synced_at": row["synced_at"],
+    }
+
+
+def _phone_synced_recently(log_date: str, days: int = 7) -> bool:
+    """True if the phone sent any day in the `days` before log_date."""
+    start = (datetime.strptime(log_date, "%Y-%m-%d") - timedelta(days=days)).strftime("%Y-%m-%d")
+    try:
+        conn = _get_conn()
+        try:
+            row = conn.execute(
+                "SELECT 1 FROM daily_fitness WHERE source = ? AND log_date >= ? AND log_date < ? LIMIT 1",
+                (HEALTH_CONNECT, start, log_date),
+            ).fetchone()
+        finally:
+            conn.close()
+    except Exception as exc:
+        logger.warning("_phone_synced_recently DB error: %s", exc)
+        return False
+    return row is not None
+
+
+def ingest_days(days: list[dict]) -> dict:
+    """Upsert days sent by the phone. Each day: date (YYYY-MM-DD), steps, calories_burned,
+    running_minutes, distance_km (None = estimate from steps), active_minutes, extras."""
+    synced_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    saved: list[str] = []
+    conn = _get_conn()
+    try:
+        for d in days:
+            steps = int(d.get("steps") or 0)
+            distance = d.get("distance_km")
+            extras = {k: v for k, v in (d.get("extras") or {}).items() if k in EXTRA_KEYS and v is not None}
+            extras["distance_measured"] = bool(distance)
+            if not distance:
+                distance = round(steps * 0.00075, 2)
+            running = float(d.get("running_minutes") or 0.0)
+            active = d.get("active_minutes")
+            if active is None:
+                active = extras.get("move_minutes", running)
+            _upsert_day(conn, d["date"], steps, float(d.get("calories_burned") or 0.0), running,
+                        float(distance), float(active), extras, synced_at, source=HEALTH_CONNECT)
+            saved.append(d["date"])
+        conn.commit()
+    finally:
+        conn.close()
+    _EXTRAS_CACHE.clear()
+    return {"status": "ok", "saved": saved, "synced_at": synced_at}
