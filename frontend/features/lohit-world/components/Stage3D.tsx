@@ -798,8 +798,16 @@ export function Stage3D({
     if (!el) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x050507);
-    scene.fog = new THREE.FogExp2(0x050507, 0.14);
+    const themeOf = () => el.closest('[data-lw-theme]')?.getAttribute('data-lw-theme') || 'fresh';
+    const studioColor = () => (themeOf() === 'fresh' ? 0xe8eee6 : 0x050507);
+    scene.background = new THREE.Color(studioColor());
+    scene.fog = new THREE.FogExp2(studioColor(), themeOf() === 'fresh' ? 0.06 : 0.14);
+    const themeObserver = new MutationObserver(() => {
+      scene.background = new THREE.Color(studioColor());
+      scene.fog = new THREE.FogExp2(studioColor(), themeOf() === 'fresh' ? 0.06 : 0.14);
+    });
+    const themeHost = el.closest('[data-lw-theme]');
+    if (themeHost) themeObserver.observe(themeHost, { attributes: true, attributeFilter: ['data-lw-theme'] });
 
     const width = el.clientWidth || 640;
     const height = el.clientHeight || 420;
@@ -822,7 +830,7 @@ export function Stage3D({
     renderer.domElement.addEventListener('webglcontextrestored', onRestored);
 
     // Studio Lighting (Obsidian & Crimson concept aesthetic)
-    const hemi = new THREE.HemisphereLight(0xdce2f0, 0x16161d, 0.72);
+    const hemi = new THREE.HemisphereLight(0xdce2f0, themeOf() === 'fresh' ? 0xb9c4b8 : 0x16161d, 0.72);
     scene.add(hemi);
 
     const key = new THREE.DirectionalLight(0xffffff, 1.85);
@@ -1062,6 +1070,7 @@ export function Stage3D({
           else mesh.material?.dispose();
         }
       });
+      themeObserver.disconnect();
       renderer.dispose();
       if (renderer.domElement.parentNode === el) {
         el.removeChild(renderer.domElement);
@@ -1078,8 +1087,8 @@ export function Stage3D({
             inset: 0,
             display: 'grid',
             placeItems: 'center',
-            background: '#050507',
-            color: '#e4e4e7',
+            background: 'var(--lw-surface-2, #e8eee6)',
+            color: 'var(--lw-text, #17251d)',
             fontSize: 13,
           }}
         >

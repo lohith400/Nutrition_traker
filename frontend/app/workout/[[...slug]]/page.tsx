@@ -12,18 +12,16 @@ const LohitWorldApp = dynamic(
       <div
         style={{
           minHeight: '100vh',
-          background: '#070709',
-          color: '#f4f4f6',
+          background: '#f5f7f3',
+          color: '#17251d',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           fontFamily: 'system-ui, sans-serif',
-          letterSpacing: '0.2em',
-          fontSize: '12px',
-          textTransform: 'uppercase',
+          fontSize: '14px',
         }}
       >
-        Entering Lohit World
+        Loading your workout studio…
       </div>
     ),
   }
@@ -50,7 +48,7 @@ function WorkoutInner() {
 
 export default function WorkoutCatchAllPage() {
   return (
-    <Suspense fallback={<div style={{ minHeight: '100vh', background: '#070709' }} />}>
+    <Suspense fallback={<div style={{ minHeight: '100vh', background: '#f5f7f3' }} />}>
       <WorkoutInner />
     </Suspense>
   );

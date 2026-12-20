@@ -44,7 +44,7 @@ export function BodyAtlas({
         aria-label={`Interactive ${side} human muscle map`}
       >
         {/* Head (non-interactive) */}
-        <ellipse cx="110" cy="36" rx="18" ry="22" fill="#1b1b24" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
+        <ellipse cx="110" cy="36" rx="18" ry="22" fill="var(--lw-surface-3)" stroke="var(--lw-border-strong)" strokeWidth="1" />
         {/* Neck */}
         <rect
           x="100" y="56" width="20" height="16" rx="5"
@@ -80,7 +80,7 @@ export function BodyAtlas({
             <path d="M77,124 L91,130 L92,190 L79,180 Z" className={cls('core', ['obliques'])} onClick={() => onSelectRegion('core', 'obliques')} />
             <path d="M143,124 L129,130 L128,190 L141,180 Z" className={cls('core', ['obliques'])} onClick={() => onSelectRegion('core', 'obliques')} />
             {/* Pelvis base */}
-            <path d="M80,196 L140,196 L124,220 L96,220 Z" fill="#181822" stroke="rgba(255,255,255,0.08)" />
+            <path d="M80,196 L140,196 L124,220 L96,220 Z" fill="var(--lw-surface-3)" stroke="var(--lw-border)" />
             {/* Quads */}
             <path d="M79,200 L106,222 L102,306 L76,302 Q70,250 79,200 Z" className={cls('legs', ['quads'])} onClick={() => onSelectRegion('legs', 'quads')} />
             <path d="M141,200 L114,222 L118,306 L144,302 Q150,250 141,200 Z" className={cls('legs', ['quads'])} onClick={() => onSelectRegion('legs', 'quads')} />

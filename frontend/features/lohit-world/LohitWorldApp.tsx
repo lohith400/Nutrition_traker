@@ -305,11 +305,11 @@ export function LohitWorldApp({ currentPath, onNavigate, onExitToNutrition }: Lo
           <button
             type="button"
             className="lw-icon-btn"
-            onClick={() => handleUpdateSettings({ ...settings, theme: settings.theme === 'crimson' ? 'noir' : 'crimson' })}
-            title={`Switch to ${settings.theme === 'crimson' ? 'Noir (B&W)' : 'Crimson'} theme`}
+            onClick={() => handleUpdateSettings({ ...settings, theme: settings.theme === 'fresh' ? 'crimson' : 'fresh' })}
+            title={settings.theme === 'fresh' ? 'Switch to dark theme' : 'Switch to light theme'}
             aria-label="Toggle theme"
           >
-            {settings.theme === 'crimson' ? <Moon size={14} /> : <Sun size={14} />}
+            {settings.theme === 'fresh' ? <Moon size={14} /> : <Sun size={14} />}
           </button>
           <button type="button" className="lw-exit-btn" onClick={onExitToNutrition}>
             <ArrowLeft size={13} /> Nutrition

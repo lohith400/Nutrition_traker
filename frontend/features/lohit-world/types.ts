@@ -44,7 +44,7 @@ export type ForceType = 'push' | 'pull' | 'static' | 'hinge' | 'carry' | 'cardio
 export type MechanicType = 'compound' | 'isolation' | 'isometric' | 'cyclical' | 'mobility';
 export type GoalKey = 'strength' | 'hypertrophy' | 'endurance' | 'power' | 'mobility';
 export type LoadBucket = 'strength' | 'cardio';
-export type ThemeMode = 'crimson' | 'noir';
+export type ThemeMode = 'fresh' | 'crimson' | 'noir';
 export type SyncMode = 'adaptive_fixed' | 'sedentary_plus_net' | 'carb_periodized';
 
 export type AnimType =

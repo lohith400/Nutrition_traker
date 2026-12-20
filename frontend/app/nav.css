@@ -1,0 +1,59 @@
+/* ==========================================================================
+   Unified look + navigation (loaded after polish.css)
+   One fresh green palette for the whole product, including Workout studio.
+   ========================================================================== */
+:root {
+  --paper-bg: #f6f8f4;
+  --paper-dim: #eef2ea;
+  --paper-rule: #e1e7dc;
+  --paper-rule-strong: #c9d2c3;
+  --sage-dark: #14412b;
+  --sage-forest: #17583a;
+  --sage-leaf: #1f6b45;
+  --sage-mid: #3f8a62;
+  --sage-tint: #e8f2ec;
+  --sage-soft: #cfe5d8;
+  --bg: var(--paper-bg);
+  --line: var(--paper-rule);
+  --green: var(--sage-leaf);
+  --green-dark: var(--sage-forest);
+}
+body { background: var(--paper-bg); }
+
+/* Sidebar */
+.sidebar { background: #ffffff; border-right: 1px solid var(--line); }
+.nav-grouped { gap: 18px; margin-top: 4px; }
+.nav-group { display: grid; gap: 2px; }
+.nav-group-title { padding: 0 12px 6px; font-size: 12px; font-weight: 600; color: var(--ink-soft); letter-spacing: .01em; }
+.nav-grouped .nav-item { padding: 10px 12px; font-size: 14px; border-radius: 10px; }
+.nav-grouped .nav-item svg { color: var(--ink-soft); flex-shrink: 0; }
+.nav-grouped .nav-item:hover { background: var(--paper-dim); color: var(--ink); }
+.nav-grouped .nav-item.active { background: var(--sage-tint); color: var(--sage-forest); font-weight: 600; box-shadow: inset 3px 0 0 var(--sage-leaf); }
+.nav-grouped .nav-item.active svg { color: var(--sage-leaf); }
+.nav-quiet { font-size: 13px; color: var(--ink-soft); }
+.nav-item:focus-visible, .mobile-bottom-tab:focus-visible, .mobile-fab:focus-visible { outline: 2px solid var(--sage-leaf); outline-offset: 2px; }
+
+/* Top bar: quick add is the primary action on desktop */
+.qa-trigger { background: var(--sage-leaf); color: #fff; border: 0; border-radius: 999px; padding: 9px 16px; font-weight: 600; }
+.qa-trigger:hover { background: var(--sage-forest); }
+.qa-trigger kbd { background: rgba(255, 255, 255, .18); color: #fff; border: 0; }
+.crumbs b { font-size: 15px; }
+
+/* Mobile bottom bar: 4 destinations + centre Quick add */
+@media (max-width: 720px) {
+  .mobile-bottom-tabs {
+    display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+    height: 66px; padding: 0 6px env(safe-area-inset-bottom, 0);
+    background: rgba(255, 255, 255, .96); border-top: 1px solid var(--line);
+  }
+  .mobile-bottom-tab { font-size: 11px; font-weight: 500; min-height: 48px; }
+  .mobile-bottom-tab.active { color: var(--sage-leaf); font-weight: 700; }
+  .mobile-fab {
+    justify-self: center; width: 54px; height: 54px; margin-top: -22px; border-radius: 50%;
+    display: grid; place-items: center; background: var(--sage-leaf); color: #fff; border: 4px solid var(--paper-bg);
+    box-shadow: 0 8px 20px rgba(31, 107, 69, .35); transition: transform .15s ease;
+  }
+  .mobile-fab:active { transform: scale(.94); }
+}
+@media (min-width: 721px) { .mobile-fab { display: none; } }
+@media (prefers-reduced-motion: reduce) { .mobile-fab { transition: none; } }

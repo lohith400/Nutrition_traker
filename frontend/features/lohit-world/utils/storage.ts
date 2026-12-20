@@ -11,7 +11,7 @@ export const KEYS = {
 export const SYNC_EVENT = 'lohit-world:sync-updated';
 
 export const DEFAULT_SETTINGS: LohitWorldSettings = {
-  theme: 'crimson',
+  theme: 'fresh',
   weightKg: 70,
   syncMode: 'adaptive_fixed',
   customAvatarUrl: '',
@@ -37,10 +37,16 @@ function safeWrite(key: string, value: unknown) {
   }
 }
 
-export const loadSettings = (): LohitWorldSettings => ({
-  ...DEFAULT_SETTINGS,
-  ...safeRead<Partial<LohitWorldSettings>>(KEYS.settings, {}),
-});
+export const loadSettings = (): LohitWorldSettings => {
+  const stored = safeRead<Partial<LohitWorldSettings>>(KEYS.settings, {});
+  const merged = { ...DEFAULT_SETTINGS, ...stored };
+  // One-time move from the old dark default to the new light theme.
+  if (typeof window !== 'undefined' && !window.localStorage.getItem('lohit_world_theme_v2')) {
+    merged.theme = 'fresh';
+    try { window.localStorage.setItem('lohit_world_theme_v2', '1'); } catch { /* ignore */ }
+  }
+  return merged;
+};
 export const saveSettings = (s: LohitWorldSettings) => safeWrite(KEYS.settings, s);
 
 export const loadOverrides = (): Record<string, Partial<Exercise>> =>
