@@ -8,7 +8,7 @@ class Settings(context: Context) {
 
     var backendUrl: String
         get() = prefs.getString("backend_url", "") ?: ""
-        set(v) = prefs.edit().putString("backend_url", v.trim().trimEnd('/')).apply()
+        set(v) = prefs.edit().putString("backend_url", withScheme(v.trim().trimEnd('/'))).apply()
 
     /** Same value as ACCESS_KEY on the server; empty if the server has none. */
     var accessKey: String
@@ -18,4 +18,8 @@ class Settings(context: Context) {
     var lastResult: String
         get() = prefs.getString("last_result", "Not synced yet") ?: ""
         set(v) = prefs.edit().putString("last_result", v).apply()
+
+    /** "192.168.1.5:8000" -> "http://192.168.1.5:8000"; addresses that already have http(s):// are kept. */
+    private fun withScheme(url: String): String =
+        if (url.isEmpty() || url.startsWith("http://") || url.startsWith("https://")) url else "http://$url"
 }
